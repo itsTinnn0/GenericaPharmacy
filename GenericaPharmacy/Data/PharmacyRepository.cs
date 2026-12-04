@@ -101,13 +101,48 @@ public sealed class PharmacyRepository
         return removed > 0;
     }
 
-    // ---------- stock, expiry and sales ----------
+    // ---------- stock in / stock out and expiry ----------
 
-    // Returns null if saved, or an error message.
-    public string? AdjustStock(string medicineId, int oldQuantity, int newQuantity, int reorderLevel, string reason)
+    public List<StockTransaction> GetStockTransactions()
     {
-        UserAccount? user = Session.Current;
-        if (user == null) return "Please sign in again.";
+        var list = new List<StockTransaction>();
+
+        using SqlConnection connection = Db.Open();
+        using SqlCommand command = connection.CreateCommand();
+        command.CommandText =
+            "SELECT t.TransactionId, t.MedicineId, m.Name, m.Dosage, t.DateIn, t.QuantityIn, t.DateOut, t.QuantityOut, t.TotalQuantity " +
+            "FROM dbo.StockTransactions t JOIN dbo.Medicines m ON m.Id = t.MedicineId " +
+            "ORDER BY t.TransactionId DESC";
+
+        using SqlDataReader reader = command.ExecuteReader();
+        while (reader.Read())
+        {
+            string name = reader.GetString(2);
+            string dosage = reader.GetString(3);
+
+            list.Add(new StockTransaction
+            {
+                TransactionId = reader.GetInt32(0),
+                MedicineId = reader.GetString(1),
+                MedicineName = dosage.Length == 0 ? name : name + " " + dosage,
+                DateIn = reader.IsDBNull(4) ? null : reader.GetDateTime(4),
+                QuantityIn = reader.GetInt32(5),
+                DateOut = reader.IsDBNull(6) ? null : reader.GetDateTime(6),
+                QuantityOut = reader.GetInt32(7),
+                TotalQuantity = reader.GetInt32(8),
+            });
+        }
+        return list;
+    }
+
+    // Records one stock in or stock out and updates the medicine's total quantity.
+    // Returns null if saved, or an error message.
+    public string? SaveStockTransaction(string medicineId, int oldQuantity, bool isStockIn, int quantity,
+        DateTime date, int reorderLevel)
+    {
+        int newQuantity = isStockIn ? oldQuantity + quantity : oldQuantity - quantity;
+        if (newQuantity < 0)
+            return $"You cannot take out more than the {oldQuantity:N0} in stock.";
 
         try
         {
@@ -122,11 +157,17 @@ public sealed class PharmacyRepository
             if (rows == 0)
                 return "The stock of this medicine was changed on another computer. Please try again.";
 
-            if (newQuantity != oldQuantity)
+            if (quantity > 0)
             {
                 Exec(connection, transaction,
-                    "INSERT dbo.StockMovements (MedicineId, QuantityChange, Reason, UserId) VALUES (@id, @change, @reason, @user)",
-                    ("@id", medicineId), ("@change", newQuantity - oldQuantity), ("@reason", reason), ("@user", user.Id));
+                    "INSERT dbo.StockTransactions (MedicineId, DateIn, QuantityIn, DateOut, QuantityOut, TotalQuantity) " +
+                    "VALUES (@id, @dateIn, @qtyIn, @dateOut, @qtyOut, @total)",
+                    ("@id", medicineId),
+                    ("@dateIn", isStockIn ? (object)date.Date : DBNull.Value),
+                    ("@qtyIn", isStockIn ? quantity : 0),
+                    ("@dateOut", isStockIn ? DBNull.Value : (object)date.Date),
+                    ("@qtyOut", isStockIn ? 0 : quantity),
+                    ("@total", newQuantity));
             }
 
             transaction.Commit();
@@ -149,63 +190,6 @@ public sealed class PharmacyRepository
         TryReload();
     }
 
-    // Returns null if saved, or an error message.
-    public string? SaveSale(List<SaleItem> items, string discountType, string holderName, string idNo,
-        decimal discount, decimal amountPaid, out int saleId)
-    {
-        saleId = 0;
-        UserAccount? user = Session.Current;
-        if (user == null) return "Please sign in again.";
-        if (items.Count == 0) return "The cart is empty.";
-
-        decimal subtotal = items.Sum(i => i.Total);
-        decimal total = subtotal - discount;
-
-        try
-        {
-            using SqlConnection connection = Db.Open();
-            using SqlTransaction transaction = connection.BeginTransaction();
-
-            int newSaleId = (int)Scalar(connection, transaction,
-                "INSERT dbo.Sales (UserId, Subtotal, DiscountType, DiscountHolderName, DiscountIdNo, DiscountAmount, Total, AmountPaid) " +
-                "VALUES (@user, @subtotal, @type, @holder, @idno, @discount, @total, @paid); " +
-                "SELECT CAST(SCOPE_IDENTITY() AS int);",
-                ("@user", user.Id), ("@subtotal", subtotal), ("@type", discountType), ("@holder", holderName),
-                ("@idno", idNo), ("@discount", discount), ("@total", total), ("@paid", amountPaid))!;
-
-            foreach (SaleItem item in items)
-            {
-                // Takes the stock out only if there is enough left
-                int rows = Exec(connection, transaction,
-                    "UPDATE dbo.Medicines SET Quantity = Quantity - @qty WHERE Id = @id AND Quantity >= @qty",
-                    ("@id", item.MedicineId), ("@qty", item.Quantity));
-
-                if (rows == 0)
-                    return $"Not enough stock for {item.MedicineName}.";
-
-                Exec(connection, transaction,
-                    "INSERT dbo.SaleItems (SaleId, MedicineId, Quantity, UnitPrice) VALUES (@sale, @id, @qty, @price)",
-                    ("@sale", newSaleId), ("@id", item.MedicineId), ("@qty", item.Quantity), ("@price", item.Price));
-
-                Exec(connection, transaction,
-                    "INSERT dbo.StockMovements (MedicineId, QuantityChange, Reason, Note, UserId) VALUES (@id, @change, N'Sale', @note, @user)",
-                    ("@id", item.MedicineId), ("@change", -item.Quantity), ("@note", "Sale #" + newSaleId), ("@user", user.Id));
-            }
-
-            transaction.Commit();
-            saleId = newSaleId;
-            return null;
-        }
-        catch (SqlException ex)
-        {
-            return "The sale could not be saved:\n" + ex.Message;
-        }
-        finally
-        {
-            TryReload();
-        }
-    }
-
     // ---------- database ----------
 
     public void Reload()
@@ -218,7 +202,8 @@ public sealed class PharmacyRepository
 
         using (SqlCommand command = connection.CreateCommand())
         {
-            command.CommandText = "SELECT Id, Name, ContactPerson, Phone, Email, Address, IsActive FROM dbo.Suppliers";
+            command.CommandText =
+                "SELECT Id, Name, ContactPerson, MobileNumber, LandlineNumber, Email, Street, City, ZipCode, IsActive FROM dbo.Suppliers";
             using SqlDataReader reader = command.ExecuteReader();
             while (reader.Read())
             {
@@ -227,10 +212,13 @@ public sealed class PharmacyRepository
                     Id = reader.GetString(0),
                     Name = reader.GetString(1),
                     ContactPerson = reader.GetString(2),
-                    Phone = reader.GetString(3),
-                    Email = reader.GetString(4),
-                    Address = reader.GetString(5),
-                    IsActive = reader.GetBoolean(6),
+                    MobileNumber = reader.GetString(3),
+                    LandlineNumber = reader.GetString(4),
+                    Email = reader.GetString(5),
+                    Street = reader.GetString(6),
+                    City = reader.GetString(7),
+                    ZipCode = reader.GetString(8),
+                    IsActive = reader.GetBoolean(9),
                 });
             }
         }
@@ -291,6 +279,14 @@ public sealed class PharmacyRepository
             using SqlTransaction transaction = connection.BeginTransaction();
             foreach (Supplier s in Suppliers) WriteSupplier(s)(connection, transaction);
             foreach (Medicine m in Medicines) WriteMedicine(m)(connection, transaction);
+
+            // The starting quantity of each medicine is recorded as its first stock in
+            foreach (Medicine m in Medicines.Where(m => m.Quantity > 0))
+            {
+                Exec(connection, transaction,
+                    "INSERT dbo.StockTransactions (MedicineId, DateIn, QuantityIn, TotalQuantity) VALUES (@id, @date, @qty, @qty)",
+                    ("@id", m.Id), ("@date", DateTime.Today), ("@qty", m.Quantity));
+            }
             transaction.Commit();
         }
 
@@ -352,11 +348,14 @@ public sealed class PharmacyRepository
 
     private DbAction WriteSupplier(Supplier s) => (c, t) =>
         Exec(c, t,
-            "UPDATE dbo.Suppliers SET Name=@name, ContactPerson=@contact, Phone=@phone, Email=@email, Address=@address, IsActive=@active WHERE Id=@id; " +
-            "IF @@ROWCOUNT = 0 INSERT dbo.Suppliers (Id, Name, ContactPerson, Phone, Email, Address, IsActive) " +
-            "VALUES (@id, @name, @contact, @phone, @email, @address, @active);",
-            ("@id", s.Id), ("@name", s.Name), ("@contact", s.ContactPerson ?? string.Empty), ("@phone", s.Phone ?? string.Empty),
-            ("@email", s.Email ?? string.Empty), ("@address", s.Address ?? string.Empty), ("@active", s.IsActive));
+            "UPDATE dbo.Suppliers SET Name=@name, ContactPerson=@contact, MobileNumber=@mobile, LandlineNumber=@landline, Email=@email, " +
+            "Street=@street, City=@city, ZipCode=@zip, IsActive=@active WHERE Id=@id; " +
+            "IF @@ROWCOUNT = 0 INSERT dbo.Suppliers (Id, Name, ContactPerson, MobileNumber, LandlineNumber, Email, Street, City, ZipCode, IsActive) " +
+            "VALUES (@id, @name, @contact, @mobile, @landline, @email, @street, @city, @zip, @active);",
+            ("@id", s.Id), ("@name", s.Name), ("@contact", s.ContactPerson ?? string.Empty),
+            ("@mobile", s.MobileNumber ?? string.Empty), ("@landline", s.LandlineNumber ?? string.Empty),
+            ("@email", s.Email ?? string.Empty), ("@street", s.Street ?? string.Empty),
+            ("@city", s.City ?? string.Empty), ("@zip", s.ZipCode ?? string.Empty), ("@active", s.IsActive));
 
     private DbAction WriteMedicine(Medicine m) => (c, t) =>
     {
@@ -365,7 +364,7 @@ public sealed class PharmacyRepository
             ("@category", m.Category));
 
         Exec(c, t,
-            // Quantity, reorder level and expiry are saved by AdjustStock and SetExpiryDate
+            // Quantity, reorder level and expiry are saved by SaveStockTransaction and SetExpiryDate
             "UPDATE dbo.Medicines SET Name=@name, Dosage=@dosage, Category=@category, SupplierId=@supplier, Price=@price WHERE Id=@id; " +
             "IF @@ROWCOUNT = 0 INSERT dbo.Medicines (Id, Name, Dosage, Category, SupplierId, Price, Quantity, ReorderLevel, ExpiryDate) " +
             "VALUES (@id, @name, @dosage, @category, @supplier, @price, @qty, @reorder, @expiry);",
@@ -382,16 +381,6 @@ public sealed class PharmacyRepository
         foreach ((string name, object value) in parameters)
             command.Parameters.AddWithValue(name, value);
         return command.ExecuteNonQuery();
-    }
-
-    private static object? Scalar(SqlConnection connection, SqlTransaction transaction, string sql, params (string Name, object Value)[] parameters)
-    {
-        using SqlCommand command = connection.CreateCommand();
-        command.Transaction = transaction;
-        command.CommandText = sql;
-        foreach ((string name, object value) in parameters)
-            command.Parameters.AddWithValue(name, value);
-        return command.ExecuteScalar();
     }
 
     // ---------- misc ----------
@@ -426,10 +415,10 @@ public sealed class PharmacyRepository
 
         Suppliers = new List<Supplier>
         {
-            new() { Id = "SUP-0001", Name = "Pacific MedSupply", ContactPerson = "Maria Santos", Phone = "0917 555 0101", Email = "orders@pacificmedsupply.example", Address = "12 Rizal Avenue, San Fernando" },
-            new() { Id = "SUP-0002", Name = "HealthBridge Distributors", ContactPerson = "Jose Reyes", Phone = "0918 555 0102", Email = "sales@healthbridge.example", Address = "88 MacArthur Highway, Angeles" },
-            new() { Id = "SUP-0003", Name = "Luzon Pharma Trading", ContactPerson = "Ana Dela Cruz", Phone = "0920 555 0103", Email = "hello@luzonpharma.example", Address = "5 Del Pilar Street, Tarlac" },
-            new() { Id = "SUP-0004", Name = "CarePoint Wholesale", ContactPerson = "Ramon Bautista", Phone = "0921 555 0104", Email = "support@carepoint.example", Address = "230 Magsaysay Road, Olongapo" },
+            new() { Id = "SUP-0001", Name = "Pacific MedSupply", ContactPerson = "Maria Santos", MobileNumber = "0917 555 0101", LandlineNumber = "(045) 961 0101", Email = "orders@pacificmedsupply.example", Street = "12 Rizal Avenue", City = "San Fernando", ZipCode = "2000" },
+            new() { Id = "SUP-0002", Name = "HealthBridge Distributors", ContactPerson = "Jose Reyes", MobileNumber = "0918 555 0102", LandlineNumber = "(045) 625 0102", Email = "sales@healthbridge.example", Street = "88 MacArthur Highway", City = "Angeles", ZipCode = "2009" },
+            new() { Id = "SUP-0003", Name = "Luzon Pharma Trading", ContactPerson = "Ana Dela Cruz", MobileNumber = "0920 555 0103", LandlineNumber = "(045) 982 0103", Email = "hello@luzonpharma.example", Street = "5 Del Pilar Street", City = "Tarlac City", ZipCode = "2300" },
+            new() { Id = "SUP-0004", Name = "CarePoint Wholesale", ContactPerson = "Ramon Bautista", MobileNumber = "0921 555 0104", LandlineNumber = "(047) 222 0104", Email = "support@carepoint.example", Street = "230 Magsaysay Road", City = "Olongapo", ZipCode = "2200" },
         };
 
         Medicines = new List<Medicine>

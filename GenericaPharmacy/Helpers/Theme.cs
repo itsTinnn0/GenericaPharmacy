@@ -25,7 +25,7 @@ internal static class Theme
     public static Color StatusColor(string status) => status switch
     {
         StockStatuses.OutOfStock or ExpiryStatuses.Expired => Danger,
-        StockStatuses.LowStock or ExpiryStatuses.Within30 or ExpiryStatuses.Within90 => Warning,
+        StockStatuses.LowStock or ExpiryStatuses.Approaching => Warning,
         StockStatuses.InStock or ExpiryStatuses.Valid or "Active" => Primary,
         _ => Muted,
     };

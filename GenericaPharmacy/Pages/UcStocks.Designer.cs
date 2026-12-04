@@ -5,7 +5,8 @@ partial class UcStocks
     private System.ComponentModel.IContainer? components = null;
     private Label lblTitle = null!;
     private Label lblSubtitle = null!;
-    private Button btnAdjustStock = null!;
+    private Button btnStockIn = null!;
+    private Button btnStockOut = null!;
     private TableLayoutPanel tlpCards = null!;
     private Panel pnlCardUnits = null!;
     private Label lblCaptionUnits = null!;
@@ -20,19 +21,20 @@ partial class UcStocks
     private Label lblTotalOut = null!;
     private Label lblNoteOut = null!;
     private Panel pnlTable = null!;
-    private TextBox txtSearch = null!;
-    private ComboBox cmbCategory = null!;
-    private ComboBox cmbStatus = null!;
+    private Label lblSearchDateIn = null!;
+    private DateTimePicker dtpDateIn = null!;
+    private Label lblSearchDateOut = null!;
+    private DateTimePicker dtpDateOut = null!;
     private DataGridView dgvStocks = null!;
     private Label lblShowing = null!;
     private Label lblFooter = null!;
     private DataGridViewTextBoxColumn colId = null!;
     private DataGridViewTextBoxColumn colName = null!;
-    private DataGridViewTextBoxColumn colCategory = null!;
-    private DataGridViewTextBoxColumn colQuantity = null!;
-    private DataGridViewTextBoxColumn colReorder = null!;
-    private DataGridViewTextBoxColumn colStatus = null!;
-    private DataGridViewButtonColumn colAdjust = null!;
+    private DataGridViewTextBoxColumn colDateIn = null!;
+    private DataGridViewTextBoxColumn colQtyIn = null!;
+    private DataGridViewTextBoxColumn colDateOut = null!;
+    private DataGridViewTextBoxColumn colQtyOut = null!;
+    private DataGridViewTextBoxColumn colTotal = null!;
 
     protected override void Dispose(bool disposing)
     {
@@ -50,7 +52,8 @@ partial class UcStocks
         DataGridViewCellStyle dataGridViewCellStyle9 = new DataGridViewCellStyle();
         lblTitle = new Label();
         lblSubtitle = new Label();
-        btnAdjustStock = new Button();
+        btnStockIn = new Button();
+        btnStockOut = new Button();
         tlpCards = new TableLayoutPanel();
         pnlCardUnits = new Panel();
         lblCaptionUnits = new Label();
@@ -65,17 +68,18 @@ partial class UcStocks
         lblTotalOut = new Label();
         lblNoteOut = new Label();
         pnlTable = new Panel();
-        txtSearch = new TextBox();
-        cmbCategory = new ComboBox();
-        cmbStatus = new ComboBox();
+        lblSearchDateIn = new Label();
+        dtpDateIn = new DateTimePicker();
+        lblSearchDateOut = new Label();
+        dtpDateOut = new DateTimePicker();
         dgvStocks = new DataGridView();
         colId = new DataGridViewTextBoxColumn();
         colName = new DataGridViewTextBoxColumn();
-        colCategory = new DataGridViewTextBoxColumn();
-        colQuantity = new DataGridViewTextBoxColumn();
-        colReorder = new DataGridViewTextBoxColumn();
-        colStatus = new DataGridViewTextBoxColumn();
-        colAdjust = new DataGridViewButtonColumn();
+        colDateIn = new DataGridViewTextBoxColumn();
+        colQtyIn = new DataGridViewTextBoxColumn();
+        colDateOut = new DataGridViewTextBoxColumn();
+        colQtyOut = new DataGridViewTextBoxColumn();
+        colTotal = new DataGridViewTextBoxColumn();
         lblShowing = new Label();
         lblFooter = new Label();
         tlpCards.SuspendLayout();
@@ -103,26 +107,43 @@ partial class UcStocks
         lblSubtitle.ForeColor = Color.FromArgb(111, 130, 130);
         lblSubtitle.Location = new Point(34, 79);
         lblSubtitle.Name = "lblSubtitle";
-        lblSubtitle.Size = new Size(322, 20);
+        lblSubtitle.Size = new Size(420, 20);
         lblSubtitle.TabIndex = 1;
-        lblSubtitle.Text = "Track quantities and restock before you run out.";
+        lblSubtitle.Text = "Record stock in and stock out, and track the total quantity.";
         // 
-        // btnAdjustStock
+        // btnStockIn
         // 
-        btnAdjustStock.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-        btnAdjustStock.BackColor = Color.FromArgb(19, 125, 105);
-        btnAdjustStock.Cursor = Cursors.Hand;
-        btnAdjustStock.FlatAppearance.BorderSize = 0;
-        btnAdjustStock.FlatStyle = FlatStyle.Flat;
-        btnAdjustStock.ForeColor = Color.White;
-        btnAdjustStock.Location = new Point(997, 32);
-        btnAdjustStock.Margin = new Padding(3, 4, 3, 4);
-        btnAdjustStock.Name = "btnAdjustStock";
-        btnAdjustStock.Size = new Size(166, 51);
-        btnAdjustStock.TabIndex = 2;
-        btnAdjustStock.Text = "＋  Adjust stock";
-        btnAdjustStock.UseVisualStyleBackColor = false;
-        btnAdjustStock.Click += btnAdjustStock_Click;
+        btnStockIn.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+        btnStockIn.BackColor = Color.FromArgb(19, 125, 105);
+        btnStockIn.Cursor = Cursors.Hand;
+        btnStockIn.FlatAppearance.BorderSize = 0;
+        btnStockIn.FlatStyle = FlatStyle.Flat;
+        btnStockIn.ForeColor = Color.White;
+        btnStockIn.Location = new Point(821, 32);
+        btnStockIn.Margin = new Padding(3, 4, 3, 4);
+        btnStockIn.Name = "btnStockIn";
+        btnStockIn.Size = new Size(166, 51);
+        btnStockIn.TabIndex = 2;
+        btnStockIn.Text = "＋  Stock in";
+        btnStockIn.UseVisualStyleBackColor = false;
+        btnStockIn.Click += btnStockIn_Click;
+        // 
+        // btnStockOut
+        // 
+        btnStockOut.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+        btnStockOut.BackColor = Color.White;
+        btnStockOut.Cursor = Cursors.Hand;
+        btnStockOut.FlatAppearance.BorderColor = Color.FromArgb(19, 125, 105);
+        btnStockOut.FlatStyle = FlatStyle.Flat;
+        btnStockOut.ForeColor = Color.FromArgb(19, 125, 105);
+        btnStockOut.Location = new Point(997, 32);
+        btnStockOut.Margin = new Padding(3, 4, 3, 4);
+        btnStockOut.Name = "btnStockOut";
+        btnStockOut.Size = new Size(166, 51);
+        btnStockOut.TabIndex = 6;
+        btnStockOut.Text = "－  Stock out";
+        btnStockOut.UseVisualStyleBackColor = false;
+        btnStockOut.Click += btnStockOut_Click;
         // 
         // tlpCards
         // 
@@ -282,9 +303,10 @@ partial class UcStocks
         pnlTable.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
         pnlTable.BackColor = Color.White;
         pnlTable.BorderStyle = BorderStyle.FixedSingle;
-        pnlTable.Controls.Add(txtSearch);
-        pnlTable.Controls.Add(cmbCategory);
-        pnlTable.Controls.Add(cmbStatus);
+        pnlTable.Controls.Add(lblSearchDateIn);
+        pnlTable.Controls.Add(dtpDateIn);
+        pnlTable.Controls.Add(lblSearchDateOut);
+        pnlTable.Controls.Add(dtpDateOut);
         pnlTable.Controls.Add(dgvStocks);
         pnlTable.Controls.Add(lblShowing);
         pnlTable.Location = new Point(32, 251);
@@ -294,39 +316,47 @@ partial class UcStocks
         pnlTable.Size = new Size(1130, 602);
         pnlTable.TabIndex = 4;
         // 
-        // txtSearch
+        // lblSearchDateIn
         // 
-        txtSearch.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-        txtSearch.BorderStyle = BorderStyle.FixedSingle;
-        txtSearch.Location = new Point(22, 33);
-        txtSearch.Margin = new Padding(3, 4, 3, 4);
-        txtSearch.Name = "txtSearch";
-        txtSearch.PlaceholderText = "Search by medicine ID or name...";
-        txtSearch.Size = new Size(484, 27);
-        txtSearch.TabIndex = 0;
-        txtSearch.TextChanged += txtSearch_TextChanged;
+        lblSearchDateIn.AutoSize = true;
+        lblSearchDateIn.ForeColor = Color.FromArgb(111, 130, 130);
+        lblSearchDateIn.Location = new Point(22, 36);
+        lblSearchDateIn.Name = "lblSearchDateIn";
+        lblSearchDateIn.Size = new Size(95, 20);
+        lblSearchDateIn.TabIndex = 0;
+        lblSearchDateIn.Text = "Search date in";
         // 
-        // cmbCategory
+        // dtpDateIn
         // 
-        cmbCategory.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-        cmbCategory.DropDownStyle = ComboBoxStyle.DropDownList;
-        cmbCategory.FormattingEnabled = true;
-        cmbCategory.Location = new Point(512, 32);
-        cmbCategory.Margin = new Padding(3, 4, 3, 4);
-        cmbCategory.Name = "cmbCategory";
-        cmbCategory.Size = new Size(274, 28);
-        cmbCategory.TabIndex = 1;
+        dtpDateIn.Format = DateTimePickerFormat.Short;
+        dtpDateIn.Location = new Point(128, 32);
+        dtpDateIn.Margin = new Padding(3, 4, 3, 4);
+        dtpDateIn.Name = "dtpDateIn";
+        dtpDateIn.ShowCheckBox = true;
+        dtpDateIn.Checked = false;
+        dtpDateIn.Size = new Size(200, 27);
+        dtpDateIn.TabIndex = 1;
         // 
-        // cmbStatus
+        // lblSearchDateOut
         // 
-        cmbStatus.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-        cmbStatus.DropDownStyle = ComboBoxStyle.DropDownList;
-        cmbStatus.FormattingEnabled = true;
-        cmbStatus.Location = new Point(792, 32);
-        cmbStatus.Margin = new Padding(3, 4, 3, 4);
-        cmbStatus.Name = "cmbStatus";
-        cmbStatus.Size = new Size(314, 28);
-        cmbStatus.TabIndex = 2;
+        lblSearchDateOut.AutoSize = true;
+        lblSearchDateOut.ForeColor = Color.FromArgb(111, 130, 130);
+        lblSearchDateOut.Location = new Point(360, 36);
+        lblSearchDateOut.Name = "lblSearchDateOut";
+        lblSearchDateOut.Size = new Size(108, 20);
+        lblSearchDateOut.TabIndex = 2;
+        lblSearchDateOut.Text = "Search date out";
+        // 
+        // dtpDateOut
+        // 
+        dtpDateOut.Format = DateTimePickerFormat.Short;
+        dtpDateOut.Location = new Point(478, 32);
+        dtpDateOut.Margin = new Padding(3, 4, 3, 4);
+        dtpDateOut.Name = "dtpDateOut";
+        dtpDateOut.ShowCheckBox = true;
+        dtpDateOut.Checked = false;
+        dtpDateOut.Size = new Size(200, 27);
+        dtpDateOut.TabIndex = 3;
         // 
         // dgvStocks
         // 
@@ -349,7 +379,7 @@ partial class UcStocks
         dgvStocks.ColumnHeadersDefaultCellStyle = dataGridViewCellStyle6;
         dgvStocks.ColumnHeadersHeight = 38;
         dgvStocks.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
-        dgvStocks.Columns.AddRange(new DataGridViewColumn[] { colId, colName, colCategory, colQuantity, colReorder, colStatus, colAdjust });
+        dgvStocks.Columns.AddRange(new DataGridViewColumn[] { colId, colName, colDateIn, colQtyIn, colDateOut, colQtyOut, colTotal });
         dataGridViewCellStyle10.Alignment = DataGridViewContentAlignment.MiddleLeft;
         dataGridViewCellStyle10.BackColor = SystemColors.Window;
         dataGridViewCellStyle10.Font = new Font("Segoe UI", 8.5F);
@@ -371,16 +401,13 @@ partial class UcStocks
         dgvStocks.RowTemplate.Height = 36;
         dgvStocks.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
         dgvStocks.Size = new Size(1094, 489);
-        dgvStocks.TabIndex = 3;
-        dgvStocks.CellContentClick += dgvStocks_CellContentClick;
-        dgvStocks.CellDoubleClick += dgvStocks_CellDoubleClick;
-        dgvStocks.CellFormatting += dgvStocks_CellFormatting;
+        dgvStocks.TabIndex = 4;
         // 
         // colId
         // 
         colId.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
-        colId.FillWeight = 60F;
-        colId.HeaderText = "ID";
+        colId.FillWeight = 70F;
+        colId.HeaderText = "MEDICINE ID";
         colId.MinimumWidth = 6;
         colId.Name = "colId";
         colId.ReadOnly = true;
@@ -396,70 +423,64 @@ partial class UcStocks
         colName.ReadOnly = true;
         colName.SortMode = DataGridViewColumnSortMode.NotSortable;
         // 
-        // colCategory
+        // colDateIn
         // 
-        colCategory.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
-        colCategory.FillWeight = 110F;
-        colCategory.HeaderText = "CATEGORY";
-        colCategory.MinimumWidth = 6;
-        colCategory.Name = "colCategory";
-        colCategory.ReadOnly = true;
-        colCategory.SortMode = DataGridViewColumnSortMode.NotSortable;
+        colDateIn.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
+        colDateIn.FillWeight = 80F;
+        colDateIn.HeaderText = "DATE IN";
+        colDateIn.MinimumWidth = 6;
+        colDateIn.Name = "colDateIn";
+        colDateIn.ReadOnly = true;
+        colDateIn.SortMode = DataGridViewColumnSortMode.NotSortable;
         // 
-        // colQuantity
+        // colQtyIn
         // 
-        colQuantity.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
+        colQtyIn.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
         dataGridViewCellStyle7.Alignment = DataGridViewContentAlignment.MiddleRight;
         dataGridViewCellStyle7.Padding = new Padding(6, 0, 14, 0);
-        colQuantity.DefaultCellStyle = dataGridViewCellStyle7;
-        colQuantity.FillWeight = 70F;
-        colQuantity.HeaderText = "QUANTITY";
-        colQuantity.MinimumWidth = 6;
-        colQuantity.Name = "colQuantity";
-        colQuantity.ReadOnly = true;
-        colQuantity.SortMode = DataGridViewColumnSortMode.NotSortable;
+        colQtyIn.DefaultCellStyle = dataGridViewCellStyle7;
+        colQtyIn.FillWeight = 70F;
+        colQtyIn.HeaderText = "QUANTITY IN";
+        colQtyIn.MinimumWidth = 6;
+        colQtyIn.Name = "colQtyIn";
+        colQtyIn.ReadOnly = true;
+        colQtyIn.SortMode = DataGridViewColumnSortMode.NotSortable;
         // 
-        // colReorder
+        // colDateOut
         // 
-        colReorder.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
+        colDateOut.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
+        colDateOut.FillWeight = 80F;
+        colDateOut.HeaderText = "DATE OUT";
+        colDateOut.MinimumWidth = 6;
+        colDateOut.Name = "colDateOut";
+        colDateOut.ReadOnly = true;
+        colDateOut.SortMode = DataGridViewColumnSortMode.NotSortable;
+        // 
+        // colQtyOut
+        // 
+        colQtyOut.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
         dataGridViewCellStyle8.Alignment = DataGridViewContentAlignment.MiddleRight;
         dataGridViewCellStyle8.Padding = new Padding(6, 0, 14, 0);
-        colReorder.DefaultCellStyle = dataGridViewCellStyle8;
-        colReorder.FillWeight = 80F;
-        colReorder.HeaderText = "REORDER LEVEL";
-        colReorder.MinimumWidth = 6;
-        colReorder.Name = "colReorder";
-        colReorder.ReadOnly = true;
-        colReorder.SortMode = DataGridViewColumnSortMode.NotSortable;
+        colQtyOut.DefaultCellStyle = dataGridViewCellStyle8;
+        colQtyOut.FillWeight = 70F;
+        colQtyOut.HeaderText = "QUANTITY OUT";
+        colQtyOut.MinimumWidth = 6;
+        colQtyOut.Name = "colQtyOut";
+        colQtyOut.ReadOnly = true;
+        colQtyOut.SortMode = DataGridViewColumnSortMode.NotSortable;
         // 
-        // colStatus
+        // colTotal
         // 
-        colStatus.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
-        colStatus.FillWeight = 80F;
-        colStatus.HeaderText = "STATUS";
-        colStatus.MinimumWidth = 6;
-        colStatus.Name = "colStatus";
-        colStatus.ReadOnly = true;
-        colStatus.SortMode = DataGridViewColumnSortMode.NotSortable;
-        // 
-        // colAdjust
-        // 
-        colAdjust.AutoSizeMode = DataGridViewAutoSizeColumnMode.None;
-        dataGridViewCellStyle9.Alignment = DataGridViewContentAlignment.MiddleCenter;
-        dataGridViewCellStyle9.BackColor = Color.White;
-        dataGridViewCellStyle9.ForeColor = Color.FromArgb(19, 125, 105);
-        dataGridViewCellStyle9.SelectionBackColor = Color.FromArgb(231, 245, 240);
-        dataGridViewCellStyle9.SelectionForeColor = Color.FromArgb(19, 125, 105);
-        colAdjust.DefaultCellStyle = dataGridViewCellStyle9;
-        colAdjust.FlatStyle = FlatStyle.Flat;
-        colAdjust.HeaderText = "";
-        colAdjust.MinimumWidth = 6;
-        colAdjust.Name = "colAdjust";
-        colAdjust.ReadOnly = true;
-        colAdjust.Resizable = DataGridViewTriState.False;
-        colAdjust.Text = "Adjust";
-        colAdjust.UseColumnTextForButtonValue = true;
-        colAdjust.Width = 80;
+        colTotal.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
+        dataGridViewCellStyle9.Alignment = DataGridViewContentAlignment.MiddleRight;
+        dataGridViewCellStyle9.Padding = new Padding(6, 0, 14, 0);
+        colTotal.DefaultCellStyle = dataGridViewCellStyle9;
+        colTotal.FillWeight = 80F;
+        colTotal.HeaderText = "TOTAL QUANTITY";
+        colTotal.MinimumWidth = 6;
+        colTotal.Name = "colTotal";
+        colTotal.ReadOnly = true;
+        colTotal.SortMode = DataGridViewColumnSortMode.NotSortable;
         // 
         // lblShowing
         // 
@@ -469,7 +490,7 @@ partial class UcStocks
         lblShowing.Location = new Point(17, 568);
         lblShowing.Name = "lblShowing";
         lblShowing.Size = new Size(139, 20);
-        lblShowing.TabIndex = 4;
+        lblShowing.TabIndex = 5;
         lblShowing.Text = "Showing all records";
         // 
         // lblFooter
@@ -479,9 +500,9 @@ partial class UcStocks
         lblFooter.ForeColor = Color.FromArgb(111, 130, 130);
         lblFooter.Location = new Point(33, 867);
         lblFooter.Name = "lblFooter";
-        lblFooter.Size = new Size(437, 20);
+        lblFooter.Size = new Size(760, 20);
         lblFooter.TabIndex = 5;
-        lblFooter.Text = "Quantities at or below the reorder level are flagged as low stock.";
+        lblFooter.Text = "Tick the box beside a date to search by date in or date out. Total quantity is the stock left after each record.";
         // 
         // UcStocks
         // 
@@ -490,7 +511,8 @@ partial class UcStocks
         BackColor = Color.FromArgb(245, 248, 247);
         Controls.Add(lblTitle);
         Controls.Add(lblSubtitle);
-        Controls.Add(btnAdjustStock);
+        Controls.Add(btnStockIn);
+        Controls.Add(btnStockOut);
         Controls.Add(tlpCards);
         Controls.Add(pnlTable);
         Controls.Add(lblFooter);

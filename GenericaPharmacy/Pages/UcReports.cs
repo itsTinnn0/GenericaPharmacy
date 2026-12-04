@@ -52,7 +52,7 @@ public partial class UcReports : UserControl, IPage
     {
         if (_loading) return;
 
-        string key = UiHelpers.SelectedValue(cmbReport) ?? ReportService.InventorySummary;
+        string key = UiHelpers.SelectedValue(cmbReport) ?? ReportService.PerCategory;
         _current = ReportService.Build(key, _repo);
         dgvReport.DataSource = _current;
 
@@ -103,7 +103,7 @@ public partial class UcReports : UserControl, IPage
             return;
         }
 
-        string key = UiHelpers.SelectedValue(cmbReport) ?? ReportService.InventorySummary;
+        string key = UiHelpers.SelectedValue(cmbReport) ?? ReportService.PerCategory;
 
         using var dialog = new SaveFileDialog
         {
