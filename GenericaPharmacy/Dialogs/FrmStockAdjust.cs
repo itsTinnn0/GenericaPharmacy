@@ -4,13 +4,16 @@
 public partial class FrmStockAdjust : Form
 {
     private const int ModeAdd = 0;
-    private const int ModeRemove = 1;
-    private const int ModeSet = 2;
+    private const int ModeDamaged = 1;
+    private const int ModeExpired = 2;
+    private const int ModeReturned = 3;
+    private const int ModeSet = 4;
 
     private readonly int _currentQuantity;
 
     public int NewQuantity { get; private set; }
     public int NewReorderLevel { get; private set; }
+    public string Reason { get; private set; } = "Delivery";
 
     public FrmStockAdjust() : this(new Medicine())
     {
@@ -28,7 +31,9 @@ public partial class FrmStockAdjust : Form
         lblCurrent.Text = $"Current quantity: {medicine.Quantity:N0}   |   Status: {medicine.StockStatus}";
 
         cmbMode.Items.Add("Add stock (delivery received)");
-        cmbMode.Items.Add("Remove stock (sold, damaged, returned)");
+        cmbMode.Items.Add("Remove stock (damaged)");
+        cmbMode.Items.Add("Remove stock (expired)");
+        cmbMode.Items.Add("Remove stock (returned to supplier)");
         cmbMode.Items.Add("Set exact quantity (stock count)");
         cmbMode.DropDownStyle = ComboBoxStyle.DropDownList;
 
@@ -41,9 +46,18 @@ public partial class FrmStockAdjust : Form
 
     private int ComputeQuantity() => cmbMode.SelectedIndex switch
     {
-        ModeRemove => _currentQuantity - (int)numAmount.Value,
         ModeSet => (int)numAmount.Value,
-        _ => _currentQuantity + (int)numAmount.Value,
+        ModeAdd => _currentQuantity + (int)numAmount.Value,
+        _ => _currentQuantity - (int)numAmount.Value,
+    };
+
+    private string GetReason() => cmbMode.SelectedIndex switch
+    {
+        ModeDamaged => "Damaged",
+        ModeExpired => "Expired",
+        ModeReturned => "Returned",
+        ModeSet => "StockCount",
+        _ => "Delivery",
     };
 
     private void UpdatePreview()
@@ -76,6 +90,7 @@ public partial class FrmStockAdjust : Form
 
         NewQuantity = result;
         NewReorderLevel = (int)numReorder.Value;
+        Reason = GetReason();
         DialogResult = DialogResult.OK;
     }
 }

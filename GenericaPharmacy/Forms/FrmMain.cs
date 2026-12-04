@@ -81,6 +81,7 @@ public partial class FrmMain : Form
 
     private UserControl CreatePage(Button target)
     {
+        if (target == btnSales) return new UcSales();
         if (target == btnSuppliers) return new UcSuppliers();
         if (target == btnStocks) return new UcStocks();
         if (target == btnExpiry) return new UcExpiry();
@@ -91,7 +92,7 @@ public partial class FrmMain : Form
 
     private void HighlightNav(Button active)
     {
-        foreach (Button button in new[] { btnMedicines, btnSuppliers, btnStocks, btnExpiry, btnReports, btnAccounts })
+        foreach (Button button in new[] { btnMedicines, btnSales, btnSuppliers, btnStocks, btnExpiry, btnReports, btnAccounts })
         {
             bool isActive = button == active;
             button.BackColor = isActive ? Theme.PrimaryLight : Color.White;
@@ -116,5 +117,10 @@ public partial class FrmMain : Form
 
         Session.SignOutRequested = true;
         Close();
+    }
+
+    private void pnlHost_Paint(object sender, PaintEventArgs e)
+    {
+
     }
 }
