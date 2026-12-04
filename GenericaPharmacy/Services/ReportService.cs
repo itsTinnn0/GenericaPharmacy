@@ -1,181 +1,122 @@
 ﻿using System.Data;
 using System.Globalization;
 using System.Text;
-using Microsoft.Data.SqlClient;
 
 namespace GenericaPharmacy;
 
 public static class ReportService
 {
-    public const string InventorySummary = "inventory-summary";
-    public const string LowStock = "low-stock";
-    public const string ExpiryWatch = "expiry-watch";
-    public const string SupplierDirectory = "supplier-directory";
-    public const string SalesByDay = "sales-by-day";
-    public const string StockHistory = "stock-history";
+    public const string PerCategory = "per-category";
+    public const string PerSupplier = "per-supplier";
+    public const string PerQuantity = "per-quantity";
+    public const string Expired = "expired";
+    public const string Approaching = "approaching-expiration";
 
     public static IEnumerable<ComboItem> Available() => new[]
     {
-        new ComboItem("Inventory summary", InventorySummary),
-        new ComboItem("Low and out-of-stock medicines", LowStock),
-        new ComboItem("Expiry watch (expired + next 90 days)", ExpiryWatch),
-        new ComboItem("Supplier directory", SupplierDirectory),
-        new ComboItem("Sales by day (last 30 days)", SalesByDay),
-        new ComboItem("Stock history (last 30 days)", StockHistory),
+        new ComboItem("List of medicine per category", PerCategory),
+        new ComboItem("List of medicine per supplier name", PerSupplier),
+        new ComboItem("List of medicine per total quantity", PerQuantity),
+        new ComboItem("List of expired medicine", Expired),
+        new ComboItem("List of medicines approaching expiration (5 months)", Approaching),
     };
 
     public static DataTable Build(string key, PharmacyRepository repo) => key switch
     {
-        LowStock => BuildLowStock(repo),
-        ExpiryWatch => BuildExpiryWatch(repo),
-        SupplierDirectory => BuildSuppliers(repo),
-        SalesByDay => BuildSalesByDay(),
-        StockHistory => BuildStockHistory(),
-        _ => BuildInventory(repo),
+        PerSupplier => BuildPerSupplier(repo),
+        PerQuantity => BuildPerQuantity(repo),
+        Expired => BuildExpired(repo),
+        Approaching => BuildApproaching(repo),
+        _ => BuildPerCategory(repo),
     };
 
-    private static DataTable BuildInventory(PharmacyRepository repo)
+    private static DataTable BuildPerCategory(PharmacyRepository repo)
     {
         var table = new DataTable();
-        table.Columns.Add("ID", typeof(string));
-        table.Columns.Add("Medicine", typeof(string));
         table.Columns.Add("Category", typeof(string));
+        table.Columns.Add("Medicine ID", typeof(string));
+        table.Columns.Add("Medicine", typeof(string));
         table.Columns.Add("Supplier", typeof(string));
-        table.Columns.Add("Quantity", typeof(int));
-        table.Columns.Add("Unit price (" + Theme.CurrencySymbol + ")", typeof(decimal));
-        table.Columns.Add("Stock value (" + Theme.CurrencySymbol + ")", typeof(decimal));
-        table.Columns.Add("Expiry date", typeof(DateTime));
+        table.Columns.Add("Price (" + Theme.CurrencySymbol + ")", typeof(decimal));
+        table.Columns.Add("Total quantity", typeof(int));
 
-        foreach (Medicine m in repo.Medicines.OrderBy(m => m.Id))
+        foreach (Medicine m in repo.Medicines.OrderBy(m => m.Category).ThenBy(m => m.Name))
         {
-            table.Rows.Add(m.Id, m.DisplayName, m.Category, repo.SupplierName(m.SupplierId),
-                m.Quantity, m.Price, m.Quantity * m.Price, ToDbValue(m.ExpiryDate));
+            table.Rows.Add(m.Category, m.Id, m.DisplayName, repo.SupplierName(m.SupplierId), m.Price, m.Quantity);
         }
         return table;
     }
 
-    private static DataTable BuildLowStock(PharmacyRepository repo)
+    private static DataTable BuildPerSupplier(PharmacyRepository repo)
     {
         var table = new DataTable();
-        table.Columns.Add("ID", typeof(string));
+        table.Columns.Add("Supplier", typeof(string));
+        table.Columns.Add("Supplier ID", typeof(string));
+        table.Columns.Add("Medicine ID", typeof(string));
         table.Columns.Add("Medicine", typeof(string));
         table.Columns.Add("Category", typeof(string));
-        table.Columns.Add("Supplier", typeof(string));
-        table.Columns.Add("Quantity", typeof(int));
-        table.Columns.Add("Reorder level", typeof(int));
-        table.Columns.Add("Status", typeof(string));
+        table.Columns.Add("Total quantity", typeof(int));
 
-        IEnumerable<Medicine> rows = repo.Medicines
-            .Where(m => m.StockStatus != StockStatuses.InStock)
-            .OrderBy(m => m.Quantity)
-            .ThenBy(m => m.Id);
-
-        foreach (Medicine m in rows)
+        foreach (Medicine m in repo.Medicines.OrderBy(m => repo.SupplierName(m.SupplierId)).ThenBy(m => m.Name))
         {
-            table.Rows.Add(m.Id, m.DisplayName, m.Category, repo.SupplierName(m.SupplierId),
-                m.Quantity, m.ReorderLevel, m.StockStatus);
+            table.Rows.Add(repo.SupplierName(m.SupplierId), m.SupplierId, m.Id, m.DisplayName, m.Category, m.Quantity);
         }
         return table;
     }
 
-    private static DataTable BuildExpiryWatch(PharmacyRepository repo)
+    private static DataTable BuildPerQuantity(PharmacyRepository repo)
     {
         var table = new DataTable();
-        table.Columns.Add("ID", typeof(string));
+        table.Columns.Add("Medicine ID", typeof(string));
         table.Columns.Add("Medicine", typeof(string));
         table.Columns.Add("Category", typeof(string));
-        table.Columns.Add("Quantity", typeof(int));
-        table.Columns.Add("Expiry date", typeof(DateTime));
+        table.Columns.Add("Supplier", typeof(string));
+        table.Columns.Add("Total quantity", typeof(int));
+
+        foreach (Medicine m in repo.Medicines.OrderByDescending(m => m.Quantity).ThenBy(m => m.Name))
+        {
+            table.Rows.Add(m.Id, m.DisplayName, m.Category, repo.SupplierName(m.SupplierId), m.Quantity);
+        }
+        return table;
+    }
+
+    private static DataTable BuildExpired(PharmacyRepository repo)
+    {
+        var table = new DataTable();
+        table.Columns.Add("Medicine ID", typeof(string));
+        table.Columns.Add("Medicine", typeof(string));
+        table.Columns.Add("Category", typeof(string));
+        table.Columns.Add("Total quantity", typeof(int));
+        table.Columns.Add("Date of expiration", typeof(DateTime));
+        table.Columns.Add("Days expired", typeof(int));
+
+        foreach (Medicine m in repo.Medicines
+                     .Where(m => m.ExpiryStatus == ExpiryStatuses.Expired)
+                     .OrderBy(m => m.ExpiryDate))
+        {
+            table.Rows.Add(m.Id, m.DisplayName, m.Category, m.Quantity, m.ExpiryDate!.Value, -m.DaysToExpiry!.Value);
+        }
+        return table;
+    }
+
+    private static DataTable BuildApproaching(PharmacyRepository repo)
+    {
+        var table = new DataTable();
+        table.Columns.Add("Medicine ID", typeof(string));
+        table.Columns.Add("Medicine", typeof(string));
+        table.Columns.Add("Category", typeof(string));
+        table.Columns.Add("Total quantity", typeof(int));
+        table.Columns.Add("Date of expiration", typeof(DateTime));
         table.Columns.Add("Days left", typeof(int));
-        table.Columns.Add("Status", typeof(string));
 
-        IEnumerable<Medicine> rows = repo.Medicines
-            .Where(m => m.DaysToExpiry.HasValue && m.DaysToExpiry.Value <= 90)
-            .OrderBy(m => m.ExpiryDate)
-            .ThenBy(m => m.Id);
-
-        foreach (Medicine m in rows)
+        foreach (Medicine m in repo.Medicines
+                     .Where(m => m.ExpiryStatus == ExpiryStatuses.Approaching)
+                     .OrderBy(m => m.ExpiryDate))
         {
-            table.Rows.Add(m.Id, m.DisplayName, m.Category, m.Quantity,
-                ToDbValue(m.ExpiryDate), m.DaysToExpiry!.Value, m.ExpiryStatus);
+            table.Rows.Add(m.Id, m.DisplayName, m.Category, m.Quantity, m.ExpiryDate!.Value, m.DaysToExpiry!.Value);
         }
         return table;
     }
-
-    private static DataTable BuildSuppliers(PharmacyRepository repo)
-    {
-        var table = new DataTable();
-        table.Columns.Add("ID", typeof(string));
-        table.Columns.Add("Supplier", typeof(string));
-        table.Columns.Add("Contact person", typeof(string));
-        table.Columns.Add("Phone", typeof(string));
-        table.Columns.Add("Email", typeof(string));
-        table.Columns.Add("Medicines", typeof(int));
-        table.Columns.Add("Status", typeof(string));
-
-        foreach (Supplier s in repo.Suppliers.OrderBy(s => s.Id))
-        {
-            table.Rows.Add(s.Id, s.Name, s.ContactPerson, s.Phone, s.Email,
-                repo.MedicineCountForSupplier(s.Id), s.IsActive ? "Active" : "Inactive");
-        }
-        return table;
-    }
-
-    // ---------- sales and stock history (from SQL Server) ----------
-
-    private static DataTable BuildSalesByDay()
-    {
-        string peso = Theme.CurrencySymbol;
-        return Query(
-            "SELECT CAST(s.SoldAt AS date) AS [Date], " +
-            "       COUNT(*) AS [Sales], " +
-            "       SUM(s.Subtotal) AS [Gross (" + peso + ")], " +
-            "       SUM(s.DiscountAmount) AS [Senior/PWD discounts (" + peso + ")], " +
-            "       SUM(s.Total) AS [Net sales (" + peso + ")] " +
-            "FROM dbo.Sales s " +
-            "WHERE s.SoldAt >= DATEADD(day, -29, CAST(SYSDATETIME() AS date)) " +
-            "GROUP BY CAST(s.SoldAt AS date) " +
-            "ORDER BY [Date] DESC;");
-    }
-
-    private static DataTable BuildStockHistory()
-    {
-        return Query(
-            "SELECT FORMAT(sm.CreatedAt, 'yyyy-MM-dd HH:mm') AS [Date and time], " +
-            "       sm.MedicineId AS [ID], " +
-            "       m.Name + CASE WHEN m.Dosage = N'' THEN N'' ELSE N' ' + m.Dosage END AS [Medicine], " +
-            "       sm.Reason AS [Reason], " +
-            "       sm.QuantityChange AS [Change], " +
-            "       u.FullName AS [By], " +
-            "       sm.Note AS [Note] " +
-            "FROM dbo.StockMovements sm " +
-            "JOIN dbo.Medicines m ON m.Id = sm.MedicineId " +
-            "JOIN dbo.Users u ON u.UserId = sm.UserId " +
-            "WHERE sm.CreatedAt >= DATEADD(day, -29, CAST(SYSDATETIME() AS date)) " +
-            "ORDER BY sm.CreatedAt DESC, sm.MovementId DESC;");
-    }
-
-    private static DataTable Query(string sql)
-    {
-        var table = new DataTable();
-        try
-        {
-            using SqlConnection connection = Db.Open();
-            using SqlCommand command = connection.CreateCommand();
-            command.CommandText = sql;
-            using var adapter = new SqlDataAdapter(command);
-            adapter.Fill(table);
-        }
-        catch (SqlException ex)
-        {
-            table = new DataTable();
-            table.Columns.Add("Message", typeof(string));
-            table.Rows.Add("This report could not be loaded: " + ex.Message);
-        }
-        return table;
-    }
-
-    private static object ToDbValue(DateTime? value) => value.HasValue ? value.Value : DBNull.Value;
 
     // ---------- CSV ----------
 

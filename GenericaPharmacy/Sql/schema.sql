@@ -1,13 +1,16 @@
 ﻿IF OBJECT_ID(N'dbo.Suppliers', N'U') IS NULL
 BEGIN
     CREATE TABLE dbo.Suppliers (
-        Id             nvarchar(20)  NOT NULL CONSTRAINT PK_Suppliers PRIMARY KEY,
-        Name           nvarchar(150) NOT NULL CONSTRAINT UQ_Suppliers_Name UNIQUE,
-        ContactPerson  nvarchar(150) NOT NULL CONSTRAINT DF_Suppliers_Contact DEFAULT (N''),
-        Phone          nvarchar(50)  NOT NULL CONSTRAINT DF_Suppliers_Phone DEFAULT (N''),
-        Email          nvarchar(150) NOT NULL CONSTRAINT DF_Suppliers_Email DEFAULT (N''),
-        Address        nvarchar(300) NOT NULL CONSTRAINT DF_Suppliers_Address DEFAULT (N''),
-        IsActive       bit           NOT NULL CONSTRAINT DF_Suppliers_Active DEFAULT (1)
+        Id              nvarchar(20)  NOT NULL CONSTRAINT PK_Suppliers PRIMARY KEY,
+        Name            nvarchar(150) NOT NULL CONSTRAINT UQ_Suppliers_Name UNIQUE,
+        ContactPerson   nvarchar(150) NOT NULL CONSTRAINT DF_Suppliers_Contact DEFAULT (N''),
+        MobileNumber    nvarchar(20)  NOT NULL CONSTRAINT DF_Suppliers_Mobile DEFAULT (N''),
+        LandlineNumber  nvarchar(20)  NOT NULL CONSTRAINT DF_Suppliers_Landline DEFAULT (N''),
+        Email           nvarchar(150) NOT NULL CONSTRAINT DF_Suppliers_Email DEFAULT (N''),
+        Street          nvarchar(200) NOT NULL CONSTRAINT DF_Suppliers_Street DEFAULT (N''),
+        City            nvarchar(100) NOT NULL CONSTRAINT DF_Suppliers_City DEFAULT (N''),
+        ZipCode         nvarchar(10)  NOT NULL CONSTRAINT DF_Suppliers_Zip DEFAULT (N''),
+        IsActive        bit           NOT NULL CONSTRAINT DF_Suppliers_Active DEFAULT (1)
     );
 END;
 
@@ -34,6 +37,23 @@ BEGIN
     );
 END;
 
+IF OBJECT_ID(N'dbo.StockTransactions', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.StockTransactions (
+        TransactionId  int IDENTITY(1,1) NOT NULL CONSTRAINT PK_StockTransactions PRIMARY KEY,
+        MedicineId     nvarchar(20)  NOT NULL CONSTRAINT FK_StockTransactions_Medicines REFERENCES dbo.Medicines (Id) ON DELETE CASCADE,
+        DateIn         date          NULL,
+        QuantityIn     int           NOT NULL CONSTRAINT DF_StockTransactions_QtyIn DEFAULT (0),
+        DateOut        date          NULL,
+        QuantityOut    int           NOT NULL CONSTRAINT DF_StockTransactions_QtyOut DEFAULT (0),
+        TotalQuantity  int           NOT NULL,
+        CONSTRAINT CK_StockTransactions_Quantities CHECK (QuantityIn >= 0 AND QuantityOut >= 0 AND TotalQuantity >= 0),
+        CONSTRAINT CK_StockTransactions_InOrOut CHECK (
+            (DateIn IS NOT NULL AND QuantityIn > 0 AND DateOut IS NULL AND QuantityOut = 0) OR
+            (DateOut IS NOT NULL AND QuantityOut > 0 AND DateIn IS NULL AND QuantityIn = 0))
+    );
+END;
+
 IF OBJECT_ID(N'dbo.Users', N'U') IS NULL
 BEGIN
     CREATE TABLE dbo.Users (
@@ -53,48 +73,5 @@ BEGIN
     CREATE TABLE dbo.AppMeta (
         MetaKey    nvarchar(50)  NOT NULL CONSTRAINT PK_AppMeta PRIMARY KEY,
         MetaValue  nvarchar(200) NOT NULL
-    );
-END;
-
-IF OBJECT_ID(N'dbo.StockMovements', N'U') IS NULL
-BEGIN
-    CREATE TABLE dbo.StockMovements (
-        MovementId      int IDENTITY(1,1) NOT NULL CONSTRAINT PK_StockMovements PRIMARY KEY,
-        MedicineId      nvarchar(20)  NOT NULL CONSTRAINT FK_StockMovements_Medicines REFERENCES dbo.Medicines (Id),
-        QuantityChange  int           NOT NULL,
-        Reason          nvarchar(20)  NOT NULL CONSTRAINT CK_StockMovements_Reason CHECK (Reason IN (N'Delivery', N'Sale', N'Damaged', N'Expired', N'Returned', N'StockCount')),
-        Note            nvarchar(200) NOT NULL CONSTRAINT DF_StockMovements_Note DEFAULT (N''),
-        UserId          int           NOT NULL CONSTRAINT FK_StockMovements_Users REFERENCES dbo.Users (UserId),
-        CreatedAt       datetime2(0)  NOT NULL CONSTRAINT DF_StockMovements_Created DEFAULT (SYSDATETIME())
-    );
-END;
-
-IF OBJECT_ID(N'dbo.Sales', N'U') IS NULL
-BEGIN
-    CREATE TABLE dbo.Sales (
-        SaleId              int IDENTITY(1,1) NOT NULL CONSTRAINT PK_Sales PRIMARY KEY,
-        SoldAt              datetime2(0)  NOT NULL CONSTRAINT DF_Sales_SoldAt DEFAULT (SYSDATETIME()),
-        UserId              int           NOT NULL CONSTRAINT FK_Sales_Users REFERENCES dbo.Users (UserId),
-        Subtotal            decimal(18,2) NOT NULL,
-        DiscountType        nvarchar(20)  NOT NULL CONSTRAINT DF_Sales_DiscountType DEFAULT (N'None')
-                                          CONSTRAINT CK_Sales_DiscountType CHECK (DiscountType IN (N'None', N'Senior', N'PWD')),
-        DiscountHolderName  nvarchar(100) NOT NULL CONSTRAINT DF_Sales_HolderName DEFAULT (N''),
-        DiscountIdNo        nvarchar(50)  NOT NULL CONSTRAINT DF_Sales_IdNo DEFAULT (N''),
-        DiscountAmount      decimal(18,2) NOT NULL CONSTRAINT DF_Sales_DiscountAmount DEFAULT (0),
-        Total               decimal(18,2) NOT NULL,
-        AmountPaid          decimal(18,2) NOT NULL,
-        CONSTRAINT CK_Sales_DiscountId CHECK (DiscountType = N'None' OR (DiscountIdNo <> N'' AND DiscountHolderName <> N'')),
-        CONSTRAINT CK_Sales_Paid CHECK (AmountPaid >= Total)
-    );
-END;
-
-IF OBJECT_ID(N'dbo.SaleItems', N'U') IS NULL
-BEGIN
-    CREATE TABLE dbo.SaleItems (
-        SaleItemId  int IDENTITY(1,1) NOT NULL CONSTRAINT PK_SaleItems PRIMARY KEY,
-        SaleId      int           NOT NULL CONSTRAINT FK_SaleItems_Sales REFERENCES dbo.Sales (SaleId),
-        MedicineId  nvarchar(20)  NOT NULL CONSTRAINT FK_SaleItems_Medicines REFERENCES dbo.Medicines (Id),
-        Quantity    int           NOT NULL CONSTRAINT CK_SaleItems_Quantity CHECK (Quantity > 0),
-        UnitPrice   decimal(18,2) NOT NULL
     );
 END;

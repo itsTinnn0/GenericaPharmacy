@@ -26,16 +26,17 @@ public class Medicine
     [JsonIgnore]
     public int? DaysToExpiry => ExpiryDate.HasValue ? (int)(ExpiryDate.Value.Date - DateTime.Today).TotalDays : null;
 
+    // Approaching expiration = expires within the next 5 months
     [JsonIgnore]
     public string ExpiryStatus
     {
         get
         {
-            int? days = DaysToExpiry;
-            if (days == null) return ExpiryStatuses.NoDate;
-            if (days < 0) return ExpiryStatuses.Expired;
-            if (days <= 30) return ExpiryStatuses.Within30;
-            if (days <= 90) return ExpiryStatuses.Within90;
+            if (!ExpiryDate.HasValue) return ExpiryStatuses.NoDate;
+
+            DateTime date = ExpiryDate.Value.Date;
+            if (date < DateTime.Today) return ExpiryStatuses.Expired;
+            if (date <= DateTime.Today.AddMonths(5)) return ExpiryStatuses.Approaching;
             return ExpiryStatuses.Valid;
         }
     }
@@ -53,8 +54,7 @@ public static class StockStatuses
 public static class ExpiryStatuses
 {
     public const string Expired = "Expired";
-    public const string Within30 = "Within 30 days";
-    public const string Within90 = "31 to 90 days";
+    public const string Approaching = "Approaching expiration";
     public const string Valid = "Valid";
     public const string NoDate = "No date";
 }

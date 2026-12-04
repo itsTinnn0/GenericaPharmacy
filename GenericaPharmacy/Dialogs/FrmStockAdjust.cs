@@ -1,75 +1,95 @@
 ﻿namespace GenericaPharmacy;
 
-/// <summary>Receive, remove or set the quantity of one medicine, and change its reorder level.</summary>
+/// <summary>Record a stock in or a stock out for one medicine.</summary>
 public partial class FrmStockAdjust : Form
 {
-    private const int ModeAdd = 0;
-    private const int ModeDamaged = 1;
-    private const int ModeExpired = 2;
-    private const int ModeReturned = 3;
-    private const int ModeSet = 4;
+    private const int ModeStockIn = 0;
+    private const int ModeStockOut = 1;
 
-    private readonly int _currentQuantity;
+    private readonly PharmacyRepository _repo = PharmacyRepository.Instance;
 
-    public int NewQuantity { get; private set; }
+    public string MedicineId { get; private set; } = string.Empty;
+    public int OldQuantity { get; private set; }
+    public bool IsStockIn { get; private set; } = true;
+    public int Quantity { get; private set; }
+    public DateTime TransactionDate { get; private set; } = DateTime.Today;
     public int NewReorderLevel { get; private set; }
-    public string Reason { get; private set; } = "Delivery";
 
-    public FrmStockAdjust() : this(new Medicine())
+    public FrmStockAdjust() : this(true)
     {
     }
 
-    public FrmStockAdjust(Medicine medicine)
+    public FrmStockAdjust(bool stockIn)
     {
         InitializeComponent();
 
-        _currentQuantity = medicine.Quantity;
-        NewQuantity = medicine.Quantity;
-        NewReorderLevel = medicine.ReorderLevel;
+        foreach (Medicine m in _repo.Medicines.OrderBy(m => m.Name))
+            cmbMedicine.Items.Add(new ComboItem($"{m.DisplayName} ({m.Id})", m.Id));
 
-        lblMedicine.Text = $"{medicine.DisplayName} ({medicine.Id})";
-        lblCurrent.Text = $"Current quantity: {medicine.Quantity:N0}   |   Status: {medicine.StockStatus}";
+        cmbMode.Items.Add("Stock in");
+        cmbMode.Items.Add("Stock out");
 
-        cmbMode.Items.Add("Add stock (delivery received)");
-        cmbMode.Items.Add("Remove stock (damaged)");
-        cmbMode.Items.Add("Remove stock (expired)");
-        cmbMode.Items.Add("Remove stock (returned to supplier)");
-        cmbMode.Items.Add("Set exact quantity (stock count)");
-        cmbMode.DropDownStyle = ComboBoxStyle.DropDownList;
+        // No future dates
+        dtpDate.Value = DateTime.Today;
+        dtpDate.MaxDate = DateTime.Today.AddDays(1).AddSeconds(-1);
 
-        numReorder.Value = Math.Clamp(medicine.ReorderLevel, (int)numReorder.Minimum, (int)numReorder.Maximum);
-
-        cmbMode.SelectedIndexChanged += (_, _) => UpdatePreview();
+        cmbMedicine.SelectedIndexChanged += (_, _) => MedicineChanged();
+        cmbMode.SelectedIndexChanged += (_, _) => ModeChanged();
         numAmount.ValueChanged += (_, _) => UpdatePreview();
-        cmbMode.SelectedIndex = ModeAdd;
+
+        cmbMode.SelectedIndex = stockIn ? ModeStockIn : ModeStockOut;
+        if (cmbMedicine.Items.Count > 0)
+            cmbMedicine.SelectedIndex = 0;
     }
 
-    private int ComputeQuantity() => cmbMode.SelectedIndex switch
-    {
-        ModeSet => (int)numAmount.Value,
-        ModeAdd => _currentQuantity + (int)numAmount.Value,
-        _ => _currentQuantity - (int)numAmount.Value,
-    };
+    private bool StockInSelected => cmbMode.SelectedIndex == ModeStockIn;
 
-    private string GetReason() => cmbMode.SelectedIndex switch
+    private Medicine? SelectedMedicine()
     {
-        ModeDamaged => "Damaged",
-        ModeExpired => "Expired",
-        ModeReturned => "Returned",
-        ModeSet => "StockCount",
-        _ => "Delivery",
-    };
+        if (cmbMedicine.SelectedItem is not ComboItem item || item.Value == null) return null;
+        return _repo.FindMedicine(item.Value);
+    }
+
+    private void MedicineChanged()
+    {
+        Medicine? medicine = SelectedMedicine();
+        if (medicine == null) return;
+
+        lblCurrent.Text = $"Current quantity: {medicine.Quantity:N0}";
+        numReorder.Value = Math.Clamp(medicine.ReorderLevel, (int)numReorder.Minimum, (int)numReorder.Maximum);
+        UpdatePreview();
+    }
+
+    private void ModeChanged()
+    {
+        string title = StockInSelected ? "Stock in" : "Stock out";
+        Text = title;
+        lblHeader.Text = title;
+        lblDate.Text = StockInSelected ? "DATE IN" : "DATE OUT";
+        UpdatePreview();
+    }
+
+    private int ComputeQuantity(Medicine medicine) => StockInSelected
+        ? medicine.Quantity + (int)numAmount.Value
+        : medicine.Quantity - (int)numAmount.Value;
 
     private void UpdatePreview()
     {
-        int result = ComputeQuantity();
         lblError.Text = string.Empty;
 
+        Medicine? medicine = SelectedMedicine();
+        if (medicine == null)
+        {
+            lblPreview.Text = "New quantity: -";
+            return;
+        }
+
+        int result = ComputeQuantity(medicine);
         if (result < 0)
         {
             lblPreview.ForeColor = Theme.Danger;
             lblPreview.Text = "New quantity: not possible";
-            lblError.Text = $"You only have {_currentQuantity:N0} in stock.";
+            lblError.Text = $"You only have {medicine.Quantity:N0} in stock.";
         }
         else
         {
@@ -80,17 +100,37 @@ public partial class FrmStockAdjust : Form
 
     private void btnSave_Click(object? sender, EventArgs e)
     {
-        int result = ComputeQuantity();
-        if (result < 0)
+        Medicine? medicine = SelectedMedicine();
+        if (medicine == null)
         {
-            lblError.Text = $"You cannot remove more than the {_currentQuantity:N0} in stock.";
+            lblError.Text = "Please choose a medicine.";
+            cmbMedicine.Focus();
+            return;
+        }
+
+        int amount = (int)numAmount.Value;
+        int reorder = (int)numReorder.Value;
+
+        if (amount == 0 && reorder == medicine.ReorderLevel)
+        {
+            lblError.Text = "Please enter the quantity.";
             numAmount.Focus();
             return;
         }
 
-        NewQuantity = result;
-        NewReorderLevel = (int)numReorder.Value;
-        Reason = GetReason();
+        if (ComputeQuantity(medicine) < 0)
+        {
+            lblError.Text = $"You cannot take out more than the {medicine.Quantity:N0} in stock.";
+            numAmount.Focus();
+            return;
+        }
+
+        MedicineId = medicine.Id;
+        OldQuantity = medicine.Quantity;
+        IsStockIn = StockInSelected;
+        Quantity = amount;
+        TransactionDate = dtpDate.Value.Date;
+        NewReorderLevel = reorder;
         DialogResult = DialogResult.OK;
     }
 }

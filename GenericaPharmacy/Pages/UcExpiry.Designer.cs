@@ -21,7 +21,8 @@ partial class UcExpiry
     private Label lblNoteLater = null!;
     private Panel pnlTable = null!;
     private TextBox txtSearch = null!;
-    private ComboBox cmbCategory = null!;
+    private Label lblSearchExpiry = null!;
+    private DateTimePicker dtpExpiry = null!;
     private ComboBox cmbStatus = null!;
     private DataGridView dgvExpiry = null!;
     private Label lblShowing = null!;
@@ -66,7 +67,8 @@ partial class UcExpiry
         lblNoteLater = new Label();
         pnlTable = new Panel();
         txtSearch = new TextBox();
-        cmbCategory = new ComboBox();
+        lblSearchExpiry = new Label();
+        dtpExpiry = new DateTimePicker();
         cmbStatus = new ComboBox();
         dgvExpiry = new DataGridView();
         colId = new DataGridViewTextBoxColumn();
@@ -208,9 +210,9 @@ partial class UcExpiry
         lblCaptionSoon.ForeColor = Color.FromArgb(111, 130, 130);
         lblCaptionSoon.Location = new Point(15, 12);
         lblCaptionSoon.Name = "lblCaptionSoon";
-        lblCaptionSoon.Size = new Size(106, 20);
+        lblCaptionSoon.Size = new Size(170, 20);
         lblCaptionSoon.TabIndex = 0;
-        lblCaptionSoon.Text = "Within 30 days";
+        lblCaptionSoon.Text = "Approaching expiration";
         // 
         // lblTotalSoon
         // 
@@ -229,9 +231,9 @@ partial class UcExpiry
         lblNoteSoon.ForeColor = Color.FromArgb(111, 130, 130);
         lblNoteSoon.Location = new Point(64, 56);
         lblNoteSoon.Name = "lblNoteSoon";
-        lblNoteSoon.Size = new Size(123, 20);
+        lblNoteSoon.Size = new Size(175, 20);
         lblNoteSoon.TabIndex = 2;
-        lblNoteSoon.Text = "Sell or return first";
+        lblNoteSoon.Text = "Within the next 5 months";
         // 
         // pnlCardLater
         // 
@@ -253,9 +255,9 @@ partial class UcExpiry
         lblCaptionLater.ForeColor = Color.FromArgb(111, 130, 130);
         lblCaptionLater.Location = new Point(15, 12);
         lblCaptionLater.Name = "lblCaptionLater";
-        lblCaptionLater.Size = new Size(113, 20);
+        lblCaptionLater.Size = new Size(40, 20);
         lblCaptionLater.TabIndex = 0;
-        lblCaptionLater.Text = "In 31 to 90 days";
+        lblCaptionLater.Text = "Valid";
         // 
         // lblTotalLater
         // 
@@ -274,9 +276,9 @@ partial class UcExpiry
         lblNoteLater.ForeColor = Color.FromArgb(111, 130, 130);
         lblNoteLater.Location = new Point(64, 56);
         lblNoteLater.Name = "lblNoteLater";
-        lblNoteLater.Size = new Size(150, 20);
+        lblNoteLater.Size = new Size(175, 20);
         lblNoteLater.TabIndex = 2;
-        lblNoteLater.Text = "Keep an eye on these";
+        lblNoteLater.Text = "More than 5 months left";
         // 
         // pnlTable
         // 
@@ -284,7 +286,8 @@ partial class UcExpiry
         pnlTable.BackColor = Color.White;
         pnlTable.BorderStyle = BorderStyle.FixedSingle;
         pnlTable.Controls.Add(txtSearch);
-        pnlTable.Controls.Add(cmbCategory);
+        pnlTable.Controls.Add(lblSearchExpiry);
+        pnlTable.Controls.Add(dtpExpiry);
         pnlTable.Controls.Add(cmbStatus);
         pnlTable.Controls.Add(dgvExpiry);
         pnlTable.Controls.Add(lblShowing);
@@ -306,16 +309,28 @@ partial class UcExpiry
         txtSearch.Size = new Size(484, 27);
         txtSearch.TabIndex = 0;
         // 
-        // cmbCategory
+        // lblSearchExpiry
         // 
-        cmbCategory.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-        cmbCategory.DropDownStyle = ComboBoxStyle.DropDownList;
-        cmbCategory.FormattingEnabled = true;
-        cmbCategory.Location = new Point(512, 32);
-        cmbCategory.Margin = new Padding(3, 4, 3, 4);
-        cmbCategory.Name = "cmbCategory";
-        cmbCategory.Size = new Size(274, 28);
-        cmbCategory.TabIndex = 1;
+        lblSearchExpiry.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+        lblSearchExpiry.AutoSize = true;
+        lblSearchExpiry.ForeColor = Color.FromArgb(111, 130, 130);
+        lblSearchExpiry.Location = new Point(512, 36);
+        lblSearchExpiry.Name = "lblSearchExpiry";
+        lblSearchExpiry.Size = new Size(128, 20);
+        lblSearchExpiry.TabIndex = 1;
+        lblSearchExpiry.Text = "Date of expiration";
+        // 
+        // dtpExpiry
+        // 
+        dtpExpiry.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+        dtpExpiry.Checked = false;
+        dtpExpiry.Format = DateTimePickerFormat.Short;
+        dtpExpiry.Location = new Point(646, 32);
+        dtpExpiry.Margin = new Padding(3, 4, 3, 4);
+        dtpExpiry.Name = "dtpExpiry";
+        dtpExpiry.ShowCheckBox = true;
+        dtpExpiry.Size = new Size(140, 27);
+        dtpExpiry.TabIndex = 5;
         // 
         // cmbStatus
         // 
@@ -411,8 +426,8 @@ partial class UcExpiry
         dataGridViewCellStyle2.Alignment = DataGridViewContentAlignment.MiddleRight;
         dataGridViewCellStyle2.Padding = new Padding(6, 0, 14, 0);
         colQuantity.DefaultCellStyle = dataGridViewCellStyle2;
-        colQuantity.FillWeight = 45F;
-        colQuantity.HeaderText = "QTY";
+        colQuantity.FillWeight = 55F;
+        colQuantity.HeaderText = "TOTAL QTY";
         colQuantity.MinimumWidth = 6;
         colQuantity.Name = "colQuantity";
         colQuantity.ReadOnly = true;
@@ -422,7 +437,7 @@ partial class UcExpiry
         // 
         colExpiry.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
         colExpiry.FillWeight = 80F;
-        colExpiry.HeaderText = "EXPIRY DATE";
+        colExpiry.HeaderText = "DATE OF EXPIRATION";
         colExpiry.MinimumWidth = 6;
         colExpiry.Name = "colExpiry";
         colExpiry.ReadOnly = true;
@@ -441,7 +456,7 @@ partial class UcExpiry
         // colStatus
         // 
         colStatus.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
-        colStatus.FillWeight = 80F;
+        colStatus.FillWeight = 100F;
         colStatus.HeaderText = "STATUS";
         colStatus.MinimumWidth = 6;
         colStatus.Name = "colStatus";
@@ -485,9 +500,9 @@ partial class UcExpiry
         lblFooter.ForeColor = Color.FromArgb(111, 130, 130);
         lblFooter.Location = new Point(33, 867);
         lblFooter.Name = "lblFooter";
-        lblFooter.Size = new Size(443, 20);
+        lblFooter.Size = new Size(560, 20);
         lblFooter.TabIndex = 5;
-        lblFooter.Text = "Medicines expiring within 30 days should be sold or returned first.";
+        lblFooter.Text = "Medicines that expire within 5 months are flagged as approaching expiration.";
         // 
         // UcExpiry
         // 

@@ -1,37 +1,32 @@
-﻿namespace GenericaPharmacy;
+﻿using Microsoft.Data.SqlClient;
+
+namespace GenericaPharmacy;
 
 public partial class UcStocks : UserControl, IPage
 {
     private readonly PharmacyRepository _repo = PharmacyRepository.Instance;
-    private bool _loading;
+    private List<StockTransaction> _transactions = new();
 
     public UcStocks()
     {
         InitializeComponent();
         UiHelpers.AlignRightHeaders(dgvStocks);
 
-        txtSearch.TextChanged += Filter_Changed;
-        cmbCategory.SelectedIndexChanged += Filter_Changed;
-        cmbStatus.SelectedIndexChanged += Filter_Changed;
+        // Ticking or changing a date searches right away
+        dtpDateIn.ValueChanged += Filter_Changed;
+        dtpDateOut.ValueChanged += Filter_Changed;
     }
 
     public void RefreshPage()
     {
-        _loading = true;
         try
         {
-            UiHelpers.FillCombo(cmbCategory, "All categories",
-                _repo.CategoriesInUse().Select(c => new ComboItem(c, c)));
-            UiHelpers.FillCombo(cmbStatus, "All stock levels", new[]
-            {
-                new ComboItem(StockStatuses.InStock, StockStatuses.InStock),
-                new ComboItem(StockStatuses.LowStock, StockStatuses.LowStock),
-                new ComboItem(StockStatuses.OutOfStock, StockStatuses.OutOfStock),
-            });
+            _transactions = _repo.GetStockTransactions();
         }
-        finally
+        catch (SqlException ex)
         {
-            _loading = false;
+            _transactions = new List<StockTransaction>();
+            UiHelpers.Info(FindForm(), "The stock records could not be loaded:\n" + ex.Message);
         }
 
         ApplyFilters();
@@ -42,33 +37,33 @@ public partial class UcStocks : UserControl, IPage
 
     private void ApplyFilters()
     {
-        if (_loading) return;
+        bool searchDateIn = dtpDateIn.Checked;
+        bool searchDateOut = dtpDateOut.Checked;
+        DateTime dateIn = dtpDateIn.Value.Date;
+        DateTime dateOut = dtpDateOut.Value.Date;
 
-        string term = txtSearch.Text.Trim();
-        string? category = UiHelpers.SelectedValue(cmbCategory);
-        string? status = UiHelpers.SelectedValue(cmbStatus);
-
-        List<Medicine> rows = _repo.Medicines
-            .Where(m => term.Length == 0
-                        || m.Id.Contains(term, StringComparison.OrdinalIgnoreCase)
-                        || m.Name.Contains(term, StringComparison.OrdinalIgnoreCase))
-            .Where(m => category == null || string.Equals(m.Category, category, StringComparison.OrdinalIgnoreCase))
-            .Where(m => status == null || m.StockStatus == status)
-            .OrderBy(m => m.Id)
+        List<StockTransaction> rows = _transactions
+            .Where(t => (!searchDateIn && !searchDateOut)
+                        || (searchDateIn && t.DateIn.HasValue && t.DateIn.Value.Date == dateIn)
+                        || (searchDateOut && t.DateOut.HasValue && t.DateOut.Value.Date == dateOut))
             .ToList();
 
         dgvStocks.Rows.Clear();
-        foreach (Medicine m in rows)
+        foreach (StockTransaction t in rows)
         {
-            int index = dgvStocks.Rows.Add(m.Id, m.DisplayName, m.Category,
-                m.Quantity.ToString("N0"), m.ReorderLevel.ToString("N0"), m.StockStatus);
-            dgvStocks.Rows[index].Tag = m.Id;
+            dgvStocks.Rows.Add(
+                t.MedicineId,
+                t.MedicineName,
+                Theme.FormatDate(t.DateIn),
+                t.QuantityIn > 0 ? t.QuantityIn.ToString("N0") : "-",
+                Theme.FormatDate(t.DateOut),
+                t.QuantityOut > 0 ? t.QuantityOut.ToString("N0") : "-",
+                t.TotalQuantity.ToString("N0"));
         }
 
-        int total = _repo.Medicines.Count;
-        lblShowing.Text = rows.Count == total
-            ? $"Showing all {total} medicines"
-            : $"Showing {rows.Count} of {total} medicines";
+        lblShowing.Text = rows.Count == _transactions.Count
+            ? $"Showing all {_transactions.Count} stock records"
+            : $"Showing {rows.Count} of {_transactions.Count} stock records";
     }
 
     private void UpdateCards()
@@ -84,52 +79,26 @@ public partial class UcStocks : UserControl, IPage
 
     // ---------- actions ----------
 
-    private void AdjustStock(string id)
+    private void OpenStockDialog(bool stockIn)
     {
-        Medicine? medicine = _repo.FindMedicine(id);
-        if (medicine == null) return;
+        if (_repo.Medicines.Count == 0)
+        {
+            UiHelpers.Info(FindForm(), "Please add a medicine first (Medicines page).");
+            return;
+        }
 
-        using var dialog = new FrmStockAdjust(medicine);
+        using var dialog = new FrmStockAdjust(stockIn);
         if (dialog.ShowDialog(FindForm()) != DialogResult.OK) return;
 
-        string? error = _repo.AdjustStock(id, medicine.Quantity, dialog.NewQuantity, dialog.NewReorderLevel, dialog.Reason);
+        string? error = _repo.SaveStockTransaction(dialog.MedicineId, dialog.OldQuantity, dialog.IsStockIn,
+            dialog.Quantity, dialog.TransactionDate, dialog.NewReorderLevel);
         if (error != null)
             UiHelpers.Info(FindForm(), error);
+
         RefreshPage();
     }
 
-    private void btnAdjustStock_Click(object? sender, EventArgs e)
-    {
-        if (dgvStocks.CurrentRow?.Tag is string id)
-            AdjustStock(id);
-        else
-            UiHelpers.Info(FindForm(), "Select a medicine in the table first, then click Adjust stock.");
-    }
+    private void btnStockIn_Click(object? sender, EventArgs e) => OpenStockDialog(true);
 
-    private void dgvStocks_CellContentClick(object? sender, DataGridViewCellEventArgs e)
-    {
-        if (e.RowIndex < 0 || e.ColumnIndex < 0) return;
-        if (dgvStocks.Rows[e.RowIndex].Tag is not string id) return;
-
-        if (dgvStocks.Columns[e.ColumnIndex].Name == colAdjust.Name)
-            AdjustStock(id);
-    }
-
-    private void dgvStocks_CellDoubleClick(object? sender, DataGridViewCellEventArgs e)
-    {
-        if (e.RowIndex < 0 || e.ColumnIndex < 0) return;
-        if (dgvStocks.Columns[e.ColumnIndex] is DataGridViewButtonColumn) return;
-        if (dgvStocks.Rows[e.RowIndex].Tag is string id) AdjustStock(id);
-    }
-
-    private void dgvStocks_CellFormatting(object? sender, DataGridViewCellFormattingEventArgs e)
-    {
-        if (e.RowIndex >= 0 && e.ColumnIndex == colStatus.Index)
-            UiHelpers.ColorStatusCell(e);
-    }
-
-    private void txtSearch_TextChanged(object sender, EventArgs e)
-    {
-
-    }
+    private void btnStockOut_Click(object? sender, EventArgs e) => OpenStockDialog(false);
 }

@@ -11,7 +11,7 @@ public partial class UcExpiry : UserControl, IPage
         UiHelpers.AlignRightHeaders(dgvExpiry);
 
         txtSearch.TextChanged += Filter_Changed;
-        cmbCategory.SelectedIndexChanged += Filter_Changed;
+        dtpExpiry.ValueChanged += Filter_Changed;
         cmbStatus.SelectedIndexChanged += Filter_Changed;
     }
 
@@ -20,13 +20,10 @@ public partial class UcExpiry : UserControl, IPage
         _loading = true;
         try
         {
-            UiHelpers.FillCombo(cmbCategory, "All categories",
-                _repo.CategoriesInUse().Select(c => new ComboItem(c, c)));
             UiHelpers.FillCombo(cmbStatus, "All expiry statuses", new[]
             {
                 new ComboItem(ExpiryStatuses.Expired, ExpiryStatuses.Expired),
-                new ComboItem(ExpiryStatuses.Within30, ExpiryStatuses.Within30),
-                new ComboItem(ExpiryStatuses.Within90, ExpiryStatuses.Within90),
+                new ComboItem(ExpiryStatuses.Approaching, ExpiryStatuses.Approaching),
                 new ComboItem(ExpiryStatuses.Valid, ExpiryStatuses.Valid),
                 new ComboItem(ExpiryStatuses.NoDate, ExpiryStatuses.NoDate),
             });
@@ -55,14 +52,15 @@ public partial class UcExpiry : UserControl, IPage
         if (_loading) return;
 
         string term = txtSearch.Text.Trim();
-        string? category = UiHelpers.SelectedValue(cmbCategory);
+        bool searchDate = dtpExpiry.Checked;
+        DateTime date = dtpExpiry.Value.Date;
         string? status = UiHelpers.SelectedValue(cmbStatus);
 
         List<Medicine> rows = _repo.Medicines
             .Where(m => term.Length == 0
                         || m.Id.Contains(term, StringComparison.OrdinalIgnoreCase)
                         || m.Name.Contains(term, StringComparison.OrdinalIgnoreCase))
-            .Where(m => category == null || string.Equals(m.Category, category, StringComparison.OrdinalIgnoreCase))
+            .Where(m => !searchDate || (m.ExpiryDate.HasValue && m.ExpiryDate.Value.Date == date))
             .Where(m => status == null || m.ExpiryStatus == status)
             .OrderBy(m => m.ExpiryDate ?? DateTime.MaxValue)
             .ThenBy(m => m.Id)
@@ -87,9 +85,9 @@ public partial class UcExpiry : UserControl, IPage
         UiHelpers.SetCard(lblTotalExpired, lblNoteExpired,
             _repo.Medicines.Count(m => m.ExpiryStatus == ExpiryStatuses.Expired).ToString());
         UiHelpers.SetCard(lblTotalSoon, lblNoteSoon,
-            _repo.Medicines.Count(m => m.ExpiryStatus == ExpiryStatuses.Within30).ToString());
+            _repo.Medicines.Count(m => m.ExpiryStatus == ExpiryStatuses.Approaching).ToString());
         UiHelpers.SetCard(lblTotalLater, lblNoteLater,
-            _repo.Medicines.Count(m => m.ExpiryStatus == ExpiryStatuses.Within90).ToString());
+            _repo.Medicines.Count(m => m.ExpiryStatus == ExpiryStatuses.Valid).ToString());
     }
 
     // ---------- actions ----------

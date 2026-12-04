@@ -49,8 +49,7 @@ public partial class UcSuppliers : UserControl, IPage
         List<Supplier> rows = _repo.Suppliers
             .Where(s => term.Length == 0
                         || s.Id.Contains(term, StringComparison.OrdinalIgnoreCase)
-                        || s.Name.Contains(term, StringComparison.OrdinalIgnoreCase)
-                        || s.ContactPerson.Contains(term, StringComparison.OrdinalIgnoreCase))
+                        || s.Name.Contains(term, StringComparison.OrdinalIgnoreCase))
             .Where(s => status == null
                         || (status == FilterActive && s.IsActive)
                         || (status == FilterInactive && !s.IsActive))
@@ -60,7 +59,7 @@ public partial class UcSuppliers : UserControl, IPage
         dgvSuppliers.Rows.Clear();
         foreach (Supplier s in rows)
         {
-            int index = dgvSuppliers.Rows.Add(s.Id, s.Name, s.ContactPerson, s.Phone, s.Email,
+            int index = dgvSuppliers.Rows.Add(s.Id, s.Name, s.ContactPerson, s.MobileNumber, s.Email,
                 _repo.MedicineCountForSupplier(s.Id).ToString(), s.IsActive ? "Active" : "Inactive");
             dgvSuppliers.Rows[index].Tag = s.Id;
         }
