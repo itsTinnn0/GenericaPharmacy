@@ -101,6 +101,111 @@ public sealed class PharmacyRepository
         return removed > 0;
     }
 
+    // ---------- stock, expiry and sales ----------
+
+    // Returns null if saved, or an error message.
+    public string? AdjustStock(string medicineId, int oldQuantity, int newQuantity, int reorderLevel, string reason)
+    {
+        UserAccount? user = Session.Current;
+        if (user == null) return "Please sign in again.";
+
+        try
+        {
+            using SqlConnection connection = Db.Open();
+            using SqlTransaction transaction = connection.BeginTransaction();
+
+            // Only saves if the quantity is still the same as when the form was opened
+            int rows = Exec(connection, transaction,
+                "UPDATE dbo.Medicines SET Quantity = @new, ReorderLevel = @reorder WHERE Id = @id AND Quantity = @old",
+                ("@id", medicineId), ("@new", newQuantity), ("@reorder", reorderLevel), ("@old", oldQuantity));
+
+            if (rows == 0)
+                return "The stock of this medicine was changed on another computer. Please try again.";
+
+            if (newQuantity != oldQuantity)
+            {
+                Exec(connection, transaction,
+                    "INSERT dbo.StockMovements (MedicineId, QuantityChange, Reason, UserId) VALUES (@id, @change, @reason, @user)",
+                    ("@id", medicineId), ("@change", newQuantity - oldQuantity), ("@reason", reason), ("@user", user.Id));
+            }
+
+            transaction.Commit();
+            return null;
+        }
+        catch (SqlException ex)
+        {
+            return "The stock could not be saved:\n" + ex.Message;
+        }
+        finally
+        {
+            TryReload();
+        }
+    }
+
+    public void SetExpiryDate(string medicineId, DateTime? expiryDate)
+    {
+        Persist((c, t) => Exec(c, t, "UPDATE dbo.Medicines SET ExpiryDate = @expiry WHERE Id = @id",
+            ("@id", medicineId), ("@expiry", expiryDate.HasValue ? (object)expiryDate.Value.Date : DBNull.Value)));
+        TryReload();
+    }
+
+    // Returns null if saved, or an error message.
+    public string? SaveSale(List<SaleItem> items, string discountType, string holderName, string idNo,
+        decimal discount, decimal amountPaid, out int saleId)
+    {
+        saleId = 0;
+        UserAccount? user = Session.Current;
+        if (user == null) return "Please sign in again.";
+        if (items.Count == 0) return "The cart is empty.";
+
+        decimal subtotal = items.Sum(i => i.Total);
+        decimal total = subtotal - discount;
+
+        try
+        {
+            using SqlConnection connection = Db.Open();
+            using SqlTransaction transaction = connection.BeginTransaction();
+
+            int newSaleId = (int)Scalar(connection, transaction,
+                "INSERT dbo.Sales (UserId, Subtotal, DiscountType, DiscountHolderName, DiscountIdNo, DiscountAmount, Total, AmountPaid) " +
+                "VALUES (@user, @subtotal, @type, @holder, @idno, @discount, @total, @paid); " +
+                "SELECT CAST(SCOPE_IDENTITY() AS int);",
+                ("@user", user.Id), ("@subtotal", subtotal), ("@type", discountType), ("@holder", holderName),
+                ("@idno", idNo), ("@discount", discount), ("@total", total), ("@paid", amountPaid))!;
+
+            foreach (SaleItem item in items)
+            {
+                // Takes the stock out only if there is enough left
+                int rows = Exec(connection, transaction,
+                    "UPDATE dbo.Medicines SET Quantity = Quantity - @qty WHERE Id = @id AND Quantity >= @qty",
+                    ("@id", item.MedicineId), ("@qty", item.Quantity));
+
+                if (rows == 0)
+                    return $"Not enough stock for {item.MedicineName}.";
+
+                Exec(connection, transaction,
+                    "INSERT dbo.SaleItems (SaleId, MedicineId, Quantity, UnitPrice) VALUES (@sale, @id, @qty, @price)",
+                    ("@sale", newSaleId), ("@id", item.MedicineId), ("@qty", item.Quantity), ("@price", item.Price));
+
+                Exec(connection, transaction,
+                    "INSERT dbo.StockMovements (MedicineId, QuantityChange, Reason, Note, UserId) VALUES (@id, @change, N'Sale', @note, @user)",
+                    ("@id", item.MedicineId), ("@change", -item.Quantity), ("@note", "Sale #" + newSaleId), ("@user", user.Id));
+            }
+
+            transaction.Commit();
+            saleId = newSaleId;
+            return null;
+        }
+        catch (SqlException ex)
+        {
+            return "The sale could not be saved:\n" + ex.Message;
+        }
+        finally
+        {
+            TryReload();
+        }
+    }
+
     // ---------- database ----------
 
     public void Reload()
@@ -164,6 +269,11 @@ public sealed class PharmacyRepository
         Categories = categories;
         foreach (Medicine m in Medicines) EnsureCategory(m.Category);
         Categories.Sort(StringComparer.CurrentCultureIgnoreCase);
+    }
+
+    private void TryReload()
+    {
+        try { Reload(); } catch (SqlException) { /* offline; keep what we have */ }
     }
 
 
@@ -255,8 +365,8 @@ public sealed class PharmacyRepository
             ("@category", m.Category));
 
         Exec(c, t,
-            "UPDATE dbo.Medicines SET Name=@name, Dosage=@dosage, Category=@category, SupplierId=@supplier, Price=@price, " +
-            "Quantity=@qty, ReorderLevel=@reorder, ExpiryDate=@expiry WHERE Id=@id; " +
+            // Quantity, reorder level and expiry are saved by AdjustStock and SetExpiryDate
+            "UPDATE dbo.Medicines SET Name=@name, Dosage=@dosage, Category=@category, SupplierId=@supplier, Price=@price WHERE Id=@id; " +
             "IF @@ROWCOUNT = 0 INSERT dbo.Medicines (Id, Name, Dosage, Category, SupplierId, Price, Quantity, ReorderLevel, ExpiryDate) " +
             "VALUES (@id, @name, @dosage, @category, @supplier, @price, @qty, @reorder, @expiry);",
             ("@id", m.Id), ("@name", m.Name), ("@dosage", m.Dosage ?? string.Empty), ("@category", m.Category),
@@ -264,14 +374,24 @@ public sealed class PharmacyRepository
             ("@expiry", m.ExpiryDate.HasValue ? (object)m.ExpiryDate.Value.Date : DBNull.Value));
     };
 
-    private static void Exec(SqlConnection connection, SqlTransaction transaction, string sql, params (string Name, object Value)[] parameters)
+    private static int Exec(SqlConnection connection, SqlTransaction transaction, string sql, params (string Name, object Value)[] parameters)
     {
         using SqlCommand command = connection.CreateCommand();
         command.Transaction = transaction;
         command.CommandText = sql;
         foreach ((string name, object value) in parameters)
             command.Parameters.AddWithValue(name, value);
-        command.ExecuteNonQuery();
+        return command.ExecuteNonQuery();
+    }
+
+    private static object? Scalar(SqlConnection connection, SqlTransaction transaction, string sql, params (string Name, object Value)[] parameters)
+    {
+        using SqlCommand command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = sql;
+        foreach ((string name, object value) in parameters)
+            command.Parameters.AddWithValue(name, value);
+        return command.ExecuteScalar();
     }
 
     // ---------- misc ----------

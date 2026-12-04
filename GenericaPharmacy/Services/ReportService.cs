@@ -1,6 +1,7 @@
 ﻿using System.Data;
 using System.Globalization;
 using System.Text;
+using Microsoft.Data.SqlClient;
 
 namespace GenericaPharmacy;
 
@@ -10,6 +11,8 @@ public static class ReportService
     public const string LowStock = "low-stock";
     public const string ExpiryWatch = "expiry-watch";
     public const string SupplierDirectory = "supplier-directory";
+    public const string SalesByDay = "sales-by-day";
+    public const string StockHistory = "stock-history";
 
     public static IEnumerable<ComboItem> Available() => new[]
     {
@@ -17,6 +20,8 @@ public static class ReportService
         new ComboItem("Low and out-of-stock medicines", LowStock),
         new ComboItem("Expiry watch (expired + next 90 days)", ExpiryWatch),
         new ComboItem("Supplier directory", SupplierDirectory),
+        new ComboItem("Sales by day (last 30 days)", SalesByDay),
+        new ComboItem("Stock history (last 30 days)", StockHistory),
     };
 
     public static DataTable Build(string key, PharmacyRepository repo) => key switch
@@ -24,6 +29,8 @@ public static class ReportService
         LowStock => BuildLowStock(repo),
         ExpiryWatch => BuildExpiryWatch(repo),
         SupplierDirectory => BuildSuppliers(repo),
+        SalesByDay => BuildSalesByDay(),
+        StockHistory => BuildStockHistory(),
         _ => BuildInventory(repo),
     };
 
@@ -110,6 +117,60 @@ public static class ReportService
         {
             table.Rows.Add(s.Id, s.Name, s.ContactPerson, s.Phone, s.Email,
                 repo.MedicineCountForSupplier(s.Id), s.IsActive ? "Active" : "Inactive");
+        }
+        return table;
+    }
+
+    // ---------- sales and stock history (from SQL Server) ----------
+
+    private static DataTable BuildSalesByDay()
+    {
+        string peso = Theme.CurrencySymbol;
+        return Query(
+            "SELECT CAST(s.SoldAt AS date) AS [Date], " +
+            "       COUNT(*) AS [Sales], " +
+            "       SUM(s.Subtotal) AS [Gross (" + peso + ")], " +
+            "       SUM(s.DiscountAmount) AS [Senior/PWD discounts (" + peso + ")], " +
+            "       SUM(s.Total) AS [Net sales (" + peso + ")] " +
+            "FROM dbo.Sales s " +
+            "WHERE s.SoldAt >= DATEADD(day, -29, CAST(SYSDATETIME() AS date)) " +
+            "GROUP BY CAST(s.SoldAt AS date) " +
+            "ORDER BY [Date] DESC;");
+    }
+
+    private static DataTable BuildStockHistory()
+    {
+        return Query(
+            "SELECT FORMAT(sm.CreatedAt, 'yyyy-MM-dd HH:mm') AS [Date and time], " +
+            "       sm.MedicineId AS [ID], " +
+            "       m.Name + CASE WHEN m.Dosage = N'' THEN N'' ELSE N' ' + m.Dosage END AS [Medicine], " +
+            "       sm.Reason AS [Reason], " +
+            "       sm.QuantityChange AS [Change], " +
+            "       u.FullName AS [By], " +
+            "       sm.Note AS [Note] " +
+            "FROM dbo.StockMovements sm " +
+            "JOIN dbo.Medicines m ON m.Id = sm.MedicineId " +
+            "JOIN dbo.Users u ON u.UserId = sm.UserId " +
+            "WHERE sm.CreatedAt >= DATEADD(day, -29, CAST(SYSDATETIME() AS date)) " +
+            "ORDER BY sm.CreatedAt DESC, sm.MovementId DESC;");
+    }
+
+    private static DataTable Query(string sql)
+    {
+        var table = new DataTable();
+        try
+        {
+            using SqlConnection connection = Db.Open();
+            using SqlCommand command = connection.CreateCommand();
+            command.CommandText = sql;
+            using var adapter = new SqlDataAdapter(command);
+            adapter.Fill(table);
+        }
+        catch (SqlException ex)
+        {
+            table = new DataTable();
+            table.Columns.Add("Message", typeof(string));
+            table.Rows.Add("This report could not be loaded: " + ex.Message);
         }
         return table;
     }

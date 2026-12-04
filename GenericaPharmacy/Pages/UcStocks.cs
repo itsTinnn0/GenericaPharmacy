@@ -92,10 +92,9 @@ public partial class UcStocks : UserControl, IPage
         using var dialog = new FrmStockAdjust(medicine);
         if (dialog.ShowDialog(FindForm()) != DialogResult.OK) return;
 
-        Medicine updated = medicine.Clone();
-        updated.Quantity = dialog.NewQuantity;
-        updated.ReorderLevel = dialog.NewReorderLevel;
-        _repo.UpdateMedicine(updated);
+        string? error = _repo.AdjustStock(id, medicine.Quantity, dialog.NewQuantity, dialog.NewReorderLevel, dialog.Reason);
+        if (error != null)
+            UiHelpers.Info(FindForm(), error);
         RefreshPage();
     }
 

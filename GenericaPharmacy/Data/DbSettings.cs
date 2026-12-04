@@ -13,7 +13,7 @@ internal sealed class DbSettings
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "GenericaPharmacy", "dbsettings.json");
 
-    public string Server { get; set; } = @".\SQLEXPRESS";
+    public string Server { get; set; } = @"DESKTOP-BN55MCK";
     public string Database { get; set; } = "GenericaPharmacy";
     public bool UseWindowsAuth { get; set; } = true;
     public string UserName { get; set; } = string.Empty;

@@ -102,9 +102,7 @@ public partial class UcExpiry : UserControl, IPage
         using var dialog = new FrmExpiryEditor(medicine);
         if (dialog.ShowDialog(FindForm()) != DialogResult.OK) return;
 
-        Medicine updated = medicine.Clone();
-        updated.ExpiryDate = dialog.NewExpiryDate;
-        _repo.UpdateMedicine(updated);
+        _repo.SetExpiryDate(id, dialog.NewExpiryDate);
         RefreshPage();
     }
 
